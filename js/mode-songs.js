@@ -22,6 +22,7 @@
   let notes = [], playNotes = [], autoNotes = [], groups = [];
   let gi = 0, autoIdx = 0, time = 0, state = 'ready', mistakes = 0, hits = 0;
   let canvas, ctx, W = 0, H = 0, dpr = 1, raf = 0, last = 0;
+  const fxRandom = Math.random; // confetti only (linked devices share Math.random for the games)
   let scanvas, sctx, SW = 0, SH = 0;
   let particles = [], labels = [];
   let active = false;
@@ -134,6 +135,7 @@
   /* ---------- player ---------- */
   function open(m) {
     model = m;
+    if (!OP.songs.list.some((x) => x.model === m)) OP.emit('song-open', m);
     roles = (S.roles[m.id] && S.roles[m.id].length === m.parts.length) ? S.roles[m.id].slice() : m.parts.map((p) => p.role);
     $('#songPicker').hidden = true;
     $('#songPlayer').hidden = false;
@@ -549,10 +551,10 @@
   const CONFETTI = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#b197fc'];
   function burst(x, y, count, color) {
     for (let i = 0; i < count; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1;
-      const v = 180 + Math.random() * (color ? 220 : 520);
-      const life = 0.6 + Math.random() * (color ? 0.4 : 1.2);
-      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + Math.random() * 4, c: color || CONFETTI[i % CONFETTI.length], life, max: life });
+      const a = -Math.PI / 2 + (fxRandom() - 0.5) * Math.PI * 1.1;
+      const v = 180 + fxRandom() * (color ? 220 : 520);
+      const life = 0.6 + fxRandom() * (color ? 0.4 : 1.2);
+      particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + fxRandom() * 4, c: color || CONFETTI[i % CONFETTI.length], life, max: life });
     }
   }
 
@@ -657,6 +659,7 @@
   OP.registerMode('songs', {
     enter() { wire(); active = true; if (model) open(model); else showPicker(); },
     exit() { active = false; stop(); if (state === 'playing') state = 'paused'; },
+    reset() { stop(); model = null; },
     noteOn,
     resize() { resize(); },
   });

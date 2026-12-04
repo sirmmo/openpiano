@@ -39,5 +39,11 @@
     },
     totalStars() { return Object.values(data.progress).reduce((a, b) => a + b, 0); },
     resetProgress() { data.progress = {}; save(); },
+    progress() { return Object.assign({}, data.progress); },
+    /** Keep the best of both (a linked device brings its own stars). */
+    merge(p) {
+      Object.entries(p || {}).forEach(([id, n]) => { if (typeof n === 'number' && n > (data.progress[id] || 0)) data.progress[id] = n; });
+      save();
+    },
   };
 })();

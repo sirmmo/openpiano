@@ -798,6 +798,7 @@
       else { practice.enter(); if (lesson) open(lesson, true); else showPicker(); }
     },
     exit() { active = false; stopPlayback(); practice.exit(); },
+    reset() { lesson = null; practice.reset(); },
     noteOn(m, v, src) { if (practice.playing) practice.noteOn(m, v, src); else if (lesson && lesson.noteOn) lesson.noteOn(m); },
     noteOff(m) { if (practice.playing) practice.noteOff(m); },
   });

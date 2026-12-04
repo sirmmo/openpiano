@@ -420,6 +420,35 @@ select { font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px
 .about { margin: 0; font-size: .82rem; color: var(--ink-2); text-align: center; }
 .about a { color: var(--accent); font-weight: 800; }
 
+/* ---------- link another screen ---------- */
+.link-btn { position: relative; }
+.link-dot { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border-radius: 50%; display: none; border: 2px solid var(--paper); }
+.link-btn[data-state="wait"] .link-dot { display: block; background: var(--gold); animation: link-blink 1.4s ease-in-out infinite; }
+.link-btn[data-state="on"] .link-dot { display: block; background: var(--good); }
+.link-btn[data-state="on"] { color: var(--good); }
+@keyframes link-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .link-btn[data-state="wait"] .link-dot { animation: none; } }
+.link-body { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.link-body h2 { font-size: 1.5rem; font-weight: 900; margin: 0; }
+.link-idle { display: grid; gap: 12px; }
+.link-choice { background: var(--group); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; margin: 0; }
+.link-choice h3 { margin: 0; font-size: 1rem; font-weight: 800; }
+.link-join { display: flex; gap: 8px; width: 100%; }
+.link-join input {
+  font: inherit; font-size: 1.4rem; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; text-align: center;
+  width: 8.5em; min-width: 0; flex: 1; max-width: 12rem; padding: 6px 10px; border-radius: 12px;
+  border: 2px solid var(--line); background: var(--paper); color: var(--ink);
+}
+.link-join input::placeholder { color: var(--muted); letter-spacing: .3em; }
+.link-active { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.link-code-label { margin: 0; font-weight: 800; color: var(--ink-2); }
+.link-code { font-size: clamp(2.6rem, 12vw, 4rem); font-weight: 900; letter-spacing: .25em; padding-left: .25em; line-height: 1.1; color: var(--accent); }
+.link-url code { font-size: .85rem; word-break: break-all; user-select: all; background: var(--soft); padding: 1px 6px; border-radius: 6px; }
+.link-status { margin: 0; font-weight: 800; }
+.link-status[data-state="on"] { color: var(--good); }
+.link-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.link-foot { justify-content: flex-end; margin: 0; }
+
 /* ---------- splash & toast ---------- */
 .splash {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;

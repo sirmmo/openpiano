@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar" id="topbar">
     <div class="brand">
       <img src="icon.svg" alt="" width="30" height="30">
       <span>OpenPiano</span>
@@ -32,9 +32,13 @@
       <button class="tab" role="tab" data-mode="chords" data-i18n-label="modeChords"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><ellipse cx="9" cy="18" rx="3.4" ry="2.5" transform="rotate(-20 9 18)"/><ellipse cx="9" cy="12" rx="3.4" ry="2.5" transform="rotate(-20 9 12)"/><ellipse cx="9" cy="6" rx="3.4" ry="2.5" transform="rotate(-20 9 6)"/><rect x="11.6" y="3" width="1.8" height="15" rx=".9"/></svg></span><span data-i18n="modeChords">Chords</span></button>
       <button class="tab" role="tab" data-mode="theory" data-i18n-label="modeTheory"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v5.3M18 6l-3.7 3.7M20.5 12h-5.3" stroke-linecap="round"/></svg></span><span data-i18n="modeTheory">Theory</span></button>
     </nav>
-    <div class="tools">
+    <div class="tools" data-nolink>
       <span class="star-total" aria-label="Stars"><span class="star on" aria-hidden="true">★</span><b id="totalStars">0</b></span>
       <button id="midiBtn" class="pill" data-state="idle"><span class="dot" aria-hidden="true"></span><span id="midiText"></span></button>
+      <button id="linkBtn" class="icon-btn link-btn" data-state="off" data-i18n-label="linkTitle">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="5" width="12" height="9" rx="1.8"/><path d="M6 17.5h5"/><rect x="15.5" y="8" width="6" height="11" rx="1.6"/><path d="M17.8 16.6h1.4" stroke-linecap="round"/></svg>
+        <span class="link-dot" aria-hidden="true"></span>
+      </button>
       <button id="themeBtn" class="icon-btn theme-btn" data-i18n-label="themeToggle">
         <svg class="moon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.2 14.6A8.5 8.5 0 0 1 9.4 3.8a8.5 8.5 0 1 0 10.8 10.8z"/></svg>
         <svg class="sun" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
@@ -64,7 +68,7 @@
           <div id="recDone" class="rec-done" hidden>
             <span class="rec-done-text"></span>
             <button class="btn primary" data-act="open" data-i18n="seeIt">See it and play it</button>
-            <button class="btn" data-act="download" data-i18n="download">Download .mid</button>
+            <button class="btn" data-act="download" data-nolink data-i18n="download">Download .mid</button>
             <button class="btn ghost danger" data-act="discard" data-i18n="discard">Delete</button>
           </div>
           <p id="freeHint" class="free-hint"><strong data-i18n="freeHint">Play any key!</strong> <span data-i18n="freeSub"></span></p>
@@ -113,7 +117,7 @@
             <label class="switch" id="songMetroWrap"><input type="checkbox" id="songMetro"><span class="track" aria-hidden="true"></span><span data-i18n="metronome">Metronome</span></label>
             <label class="speed"><span data-i18n="speed">Speed</span> <input type="range" id="speedRange" min="0.3" max="1.5" step="0.1"> <output id="speedVal"></output></label>
             <button id="viewBtn" class="btn ghost view-btn" data-i18n-label="viewHint"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h20M2 9h20M2 13h20M2 17h20"/><ellipse cx="9" cy="15" rx="2.6" ry="1.9" transform="rotate(-20 9 15)" fill="currentColor" stroke="none"/><path d="M11.4 14.6V5" stroke-width="1.8"/></svg><span id="viewLabel"></span></button>
-            <button id="dlBtn" class="btn ghost icon-only" data-i18n-label="download"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
+            <button id="dlBtn" data-nolink class="btn ghost icon-only" data-i18n-label="download"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg></button>
           </div>
         </div>
         <div id="partsBar" class="parts-bar" hidden></div>
@@ -214,6 +218,40 @@
     </form>
   </dialog>
 
+  <dialog id="linkDlg" aria-labelledby="linkH">
+    <div class="link-body">
+      <h2 id="linkH" data-i18n="linkTitle">Link another screen</h2>
+      <p class="help" data-i18n="linkIntro"></p>
+      <div id="linkIdle" class="link-idle">
+        <div class="link-choice">
+          <h3 data-i18n="linkShareH">On the device with the keyboard</h3>
+          <button type="button" id="linkShareBtn" class="btn primary" data-i18n="linkShare">Share this screen</button>
+        </div>
+        <form id="linkJoinForm" class="link-choice">
+          <h3 data-i18n="linkJoinH">On the other device</h3>
+          <div class="link-join">
+            <input id="linkCodeInput" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" data-i18n-label="linkCodePh">
+            <button class="btn" data-i18n="linkJoin">Join</button>
+          </div>
+        </form>
+      </div>
+      <div id="linkActive" class="link-active" hidden>
+        <p id="linkCodeLabel" class="link-code-label"></p>
+        <div id="linkCodeShow" class="link-code"></div>
+        <p id="linkHowTo" class="help" data-i18n="linkHowTo"></p>
+        <p id="linkUrlRow" class="help link-url"><span data-i18n="linkOrOpen">Or open this address:</span> <code id="linkUrl"></code></p>
+        <p id="linkStatus" class="link-status"></p>
+        <label class="switch"><input type="checkbox" id="linkSound"><span class="track" aria-hidden="true"></span><span data-i18n="linkSound">Sound on this device</span></label>
+        <div class="link-actions">
+          <button type="button" id="linkNewCode" class="btn ghost" data-i18n="linkNewCode">New code</button>
+          <button type="button" id="linkStopBtn" class="btn ghost danger" data-i18n="linkStop">Stop linking</button>
+        </div>
+      </div>
+      <p class="about" data-i18n="linkPrivacy"></p>
+      <form method="dialog" class="dlg-foot link-foot"><button class="btn primary" data-i18n="done">Done</button></form>
+    </div>
+  </dialog>
+
   <div id="splash" class="splash">
     <div class="splash-card">
       <img src="icon.svg" alt="" width="84" height="84">
@@ -245,5 +283,6 @@
   <script src="js/theory.js"></script>
   <script src="js/mode-theory.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/link.js"></script>
 </body>
 </html>

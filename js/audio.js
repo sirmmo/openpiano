@@ -4,7 +4,7 @@
   'use strict';
   const OP = (window.OP = window.OP || {});
 
-  let ctx = null, master = null;
+  let ctx = null, master = null, muted = false;
   let samples = null; // [{ midi, buffer }] sorted by midi
   let loading = null;
   const voices = new Map(); // midi -> voice
@@ -22,7 +22,7 @@
     comp.threshold.value = -12;
     comp.ratio.value = 4;
     master = ctx.createGain();
-    master.gain.value = OP.settings.volume;
+    master.gain.value = muted ? 0 : OP.settings.volume;
     master.connect(comp);
     comp.connect(ctx.destination);
     return ctx;
@@ -190,6 +190,9 @@
     unlock, loadPiano, noteOn, noteOff, setSustain, allOff, sfx,
     get ready() { return !!ctx && ctx.state === 'running'; },
     get pianoReady() { return !!samples; },
-    setVolume(v) { if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); },
+    setVolume(v) { if (master) master.gain.setTargetAtTime(muted ? 0 : v, ctx.currentTime, 0.05); },
+    /** Silence this device (a linked screen that should not double the sound). */
+    setMuted(b) { muted = !!b; OP.audio.setVolume(OP.settings.volume); },
+    get muted() { return muted; },
   };
 })();

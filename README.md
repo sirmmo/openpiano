@@ -30,6 +30,7 @@ No keyboard? It also works with the mouse, touch screens and the computer keyboa
   - *Melody*: steps and leaps, contour, the tonic, question-and-answer phrases, motifs and sequences.
   - *Counterpoint*: rounds, consonance and dissonance, the four kinds of motion, Fux's note-against-note rules, and two-voice examples with the intervals marked.
   - **Practice** (18 levels, under the lessons): name the key from its key signature, play scales from the staff or by name, read, play and hear intervals, play I/IV/V of a key, *finished or not?* and *IV or V?* by ear, and rhythm: tap a written bar after a count-in, or hear a rhythm and clap it back on any key.
+- **Two screens** – the screens button in the top bar links a second device: one device shares and shows a 4-letter code (or a `?join=CODE` address), the other types it in. Both then show the same thing: keys played on either device count on both, taps, sliders and switches are mirrored, and the games ask the same questions on both. Handy for an iPad on the music stand (iPads can't use USB MIDI in the browser) while the keyboard is plugged into a computer or an Android phone. By default only the sharing device makes sound. The devices find each other through the free [PeerJS](https://peerjs.com/) server and then talk directly (WebRTC); they stay linked across reloads until *Stop linking*. Your own MIDI files and recordings are sent over when opened.
 - After two wrong tries the right keys start to glow. Stars for every song and level, saved in the browser.
 - English and Italian; note names as C D E, Do Re Mi, or both.
 - Light and dark theme: follows the system by default; the sun/moon button in the top bar switches it, and Settings has Auto / Light / Dark.
@@ -121,9 +122,11 @@ js/mode-quiz.js     exercises (Read notes, Listen & find, Chords, Theory practic
 js/theory.js        keys, key signatures, spelled scales, intervals, rhythm notation
 js/mode-theory.js   theory lessons
 js/main.js          app shell
+js/link.js          link a second screen (WebRTC via PeerJS)
+js/vendor/          PeerJS 1.5.5 (MIT), loaded only when linking
 sounds/piano.js     piano samples (generated)
 ```
 
 ## License
 
-MIT for the code. The piano samples (FluidR3 GM, CC BY 3.0) and the clef shapes (Bravura, SIL OFL 1.1) keep their own licenses; see [LICENSE](LICENSE).
+MIT for the code. The piano samples (FluidR3 GM, CC BY 3.0) and the clef shapes (Bravura, SIL OFL 1.1) keep their own licenses; see [LICENSE](LICENSE). PeerJS (js/vendor, MIT) keeps its own license: js/vendor/peerjs.LICENSE.

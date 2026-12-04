@@ -24,6 +24,16 @@
   function setMode(id) {
     if (!modes[id]) id = 'free';
     if (current && current.exit) current.exit();
+    enterMode(id);
+  }
+  /** Leave every mode at its start screen (lists, not a song or a level), then open id. */
+  function resetModes(id) {
+    if (current && current.exit) current.exit();
+    current = null;
+    Object.values(modes).forEach((m) => m.reset && m.reset());
+    enterMode(modes[id] ? id : 'free');
+  }
+  function enterMode(id) {
     kb.clearTargets();
     kb.soft([]);
     restoreKeyboard();
@@ -36,17 +46,24 @@
 
   /* ---------- the note hub ---------- */
   const held = new Set();
-  function noteOn(m, vel, src) {
-    if (src !== 'midi' || OP.settings.midiSound) OP.audio.noteOn(m, vel);
+  // remote: the note was played on a linked device (it counts here as a keyboard note).
+  function noteOn(m, vel, src, remote) {
+    if (remote || src !== 'midi' || OP.settings.midiSound) OP.audio.noteOn(m, vel);
     held.add(m);
     kb.down(m);
+    if (!remote) OP.emit('note', m, vel);
     if (current && current.noteOn) current.noteOn(m, vel, src);
   }
-  function noteOff(m, src) {
+  function noteOff(m, src, remote) {
     OP.audio.noteOff(m);
     held.delete(m);
     kb.up(m);
+    if (!remote) OP.emit('note', m, 0);
     if (current && current.noteOff) current.noteOff(m, src);
+  }
+  function remoteNote(m, vel) {
+    if (vel > 0) noteOn(m, vel, 'midi', true);
+    else if (held.has(m)) noteOff(m, 'midi', true);
   }
 
   const kb = new OP.Keyboard($('#keyboard'), { onDown: noteOn, onUp: noteOff });
@@ -94,11 +111,11 @@
     }
   }
 
-  OP.app = { kb, held, toast, setMode, fitKeyboard, restoreKeyboard, play };
+  OP.app = { kb, held, toast, setMode, resetModes, fitKeyboard, restoreKeyboard, play, remoteNote, refreshTexts, mode: () => Object.keys(modes).find((k) => modes[k] === current) };
 
   /* ---------- MIDI ---------- */
   OP.midi.onNote = (m, vel, on) => (on ? noteOn(m, vel, 'midi') : noteOff(m, 'midi'));
-  OP.midi.onSustain = (down) => OP.audio.setSustain(down);
+  OP.midi.onSustain = (down) => { OP.audio.setSustain(down); OP.emit('sustain', down); };
   OP.midi.onAllOff = () => { OP.audio.allOff(); [...held].forEach((m) => noteOff(m, 'midi')); };
   OP.midi.onChange = (state, names, evt) => {
     renderMidiPill();

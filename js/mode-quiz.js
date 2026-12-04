@@ -835,6 +835,7 @@
     const api = {
       enter() { active = true; OP.applyI18n(root); if (playRoot !== root) OP.applyI18n(playRoot); if (!L) showLevels(); else start(L); },
       exit() { active = false; clearTimers(); },
+      reset() { clearTimers(); L = null; },
       noteOn,
       noteOff,
       get playing() { return !!L; },
