@@ -18,14 +18,17 @@
   const OWN = ['lang', 'noteNames', 'labels', 'instrument', 'midiSound', 'volume', 'size', 'midiOut', 'midiGranted', 'theme'];
   // Not mirrored: device settings, the computer's own MIDI files, downloads.
   const SKIP = '[data-nolink], dialog, #splash, #keyboard, #midiGrid';
-  const PING = 2000, TIMEOUT = 9000, RETRY = 4000, CONNECT = 7000; // ms
+  const VERSION = '2026-12-04e'; // shown in the connection check, to compare two devices
+  const PING = 2000, TIMEOUT = 12000, RETRY = 4000, CONNECT = 8000; // ms
+  const RELAY_READY = 15000, KNOCK = 12000; // ms; slow networks take a few seconds per broker
 
   const L = { role: null, code: '', peer: null, room: null, conns: [], state: 'off', note: '', detail: '', busy: 0, knocking: null, me: '' };
   let applying = 0; // > 0 while doing what the other device did (so it is not sent back)
   let retryTimer = 0, pingTimer = 0;
   const S = OP.settings;
   // This device's name on the relay; kept, so after a reload the sharing device knows it is the same screen.
-  if (!/^[0-9a-f]{12}$/.test(S.linkMe || '')) OP.store.set('linkMe', OP.relay.randHex(6));
+  const randHex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => x.toString(16).padStart(2, '0')).join('');
+  if (!/^[0-9a-f]{12}$/.test(S.linkMe || '')) OP.store.set('linkMe', randHex(6));
   L.me = S.linkMe;
 
   /* ---------- connection ---------- */
@@ -73,6 +76,7 @@
   /* The relay room for the current code. */
   let roomFor = '', roomOpening = null, knockTimer = 0;
   function openRoom(code) {
+    if (!OP.relay) return Promise.resolve(null);
     if (roomFor === code && roomOpening) return roomOpening;
     closeRoom();
     roomFor = code;
@@ -204,20 +208,23 @@
     setState('wait', 'linkRelayTrying');
     const room = await openRoom(code);
     if (L.role !== 'guest' || L.code !== code || L.conns.length) return;
-    if (!room || !(await room.whenReady(6000))) {
+    if (!room || !(await room.whenReady(RELAY_READY))) {
       detail(L.detail + ' · relay: unreachable');
       return retry(() => joinDirect(code), 'linkOffline');
     }
-    const n = OP.relay.randHex(6);
+    const n = randHex(6);
     L.knocking = n;
+    detail(L.detail.replace(/ · relay:.*/, '') + ' · relay: knocking');
     room.send({ f: L.me, k: 'knock', n });
+    const again = setInterval(() => { if (L.knocking === n) room.send({ f: L.me, k: 'knock', n }); else clearInterval(again); }, 3000);
+    setTimeout(() => clearInterval(again), KNOCK);
     clearTimeout(knockTimer);
     knockTimer = setTimeout(() => {
       if (L.knocking !== n) return;
       L.knocking = null;
       detail(L.detail.replace(/ · relay:.*/, '') + ' · relay: no answer');
       retry(() => joinDirect(code), notShared ? 'linkNotFound' : 'linkNoDirect');
-    }, 7000);
+    }, KNOCK);
   }
 
   /** Follow a direct connection being set up; give up after CONNECT ms or when the
@@ -477,7 +484,8 @@
     });
     const relays = OP.relay.probe(6000).then((rs) => rs.map((r) => line(r.ok, t('linkCheckRelay', { host: r.host }), r.ok ? r.ms + ' ms' : 'blocked')).join(''));
     const res = await Promise.all([pairing, stun, relays]);
-    out.innerHTML = res.join('');
+    const live = L.room ? L.room.brokers.filter((b) => b.ready).map((b) => b.host).join(', ') : '';
+    out.innerHTML = res.join('') + '<li class="meta"><small>' + t('linkVersion') + ' ' + VERSION + (L.role ? ' · ' + L.role + ' ' + L.code : '') + (live ? ' · ' + live : '') + '</small></li>';
     btn.disabled = false;
   }
 

@@ -1,8 +1,9 @@
 /* Offline support for the installed app (a tablet on the piano, say): keeps a copy of
  * every file so OpenPiano opens without internet. It always asks the network first, so
- * a new version shows up straight away; the saved copy is used when the network is
- * missing or too slow. Linking two screens still needs the internet to find each other. */
-const CACHE = 'openpiano-3';
+ * a new version shows up straight away; the saved copy is used only when there is no
+ * network at all (not when it is just slow: mixing saved and new files would break the
+ * app). Linking two screens still needs the internet to find each other. */
+const CACHE = 'openpiano-4';
 const ASSETS = [
   './', 'manifest.webmanifest', 'icon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
@@ -13,7 +14,6 @@ const ASSETS = [
   'js/mode-theory.js', 'js/main.js', 'js/relay.js', 'js/link.js', 'js/pwa.js',
   'js/vendor/peerjs.min.js', 'sounds/piano.js',
 ];
-const SLOW = 4000; // ms to wait for the network before using the saved copy
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE)
@@ -44,10 +44,14 @@ async function handle(req) {
     }
     return res;
   });
-  const saved = await caches.match(key);
-  if (!saved) return net.catch(() => (req.mode === 'navigate' ? caches.match(new URL('./', self.registration.scope).href) : Response.error()));
-  const slow = new Promise((ok) => setTimeout(() => ok(saved), SLOW));
-  return Promise.race([net.catch(() => saved), slow]);
+  try {
+    return await net;
+  } catch (e) { // offline
+    const saved = await caches.match(key);
+    if (saved) return saved;
+    if (req.mode === 'navigate') return caches.match(new URL('./', self.registration.scope).href);
+    return Response.error();
+  }
 }
 
 self.addEventListener('fetch', (e) => {

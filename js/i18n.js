@@ -72,6 +72,7 @@
     linkCodeBusy: ['The code {code} is still in use. Trying again (or tap New code)…', 'Il codice {code} è ancora in uso. Riprovo (oppure tocca Nuovo codice)…'],
     linkRelayTrying: ["Can't connect directly on this network: trying through the internet…", 'Non riesco a collegarmi direttamente su questa rete: provo tramite internet…'],
     linkCheck: ['Check the connection', 'Controlla la connessione'],
+    linkVersion: ['Version', 'Versione'],
     linkChecking: ['Checking…', 'Controllo…'],
     linkCheckPair: ['Pairing server (PeerJS)', 'Server di abbinamento (PeerJS)'],
     linkCheckStun: ['Direct route (STUN)', 'Strada diretta (STUN)'],
