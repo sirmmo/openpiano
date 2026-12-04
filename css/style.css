@@ -420,6 +420,8 @@ select { font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px
 .about { margin: 0; font-size: .82rem; color: var(--ink-2); text-align: center; }
 .about a { color: var(--accent); font-weight: 800; }
 
+.install-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 /* ---------- link another screen ---------- */
 .link-btn { position: relative; }
 .link-dot { position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border-radius: 50%; display: none; border: 2px solid var(--paper); }

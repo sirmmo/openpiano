@@ -7,6 +7,12 @@
   <meta name="description" content="A free piano helper for kids: plug in a USB MIDI keyboard, follow the falling notes, learn to read music.">
   <meta name="theme-color" content="#fff8ef">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OpenPiano">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <script>
     // Pick the theme before the first paint, so a dark page never flashes white.
     (function () {
@@ -210,6 +216,12 @@
 
       <p class="help" data-i18n="computerKeys"></p>
 
+      <div class="row group" id="installRow" hidden>
+        <div class="install-head"><b data-i18n="installTitle">Install as an app</b><button type="button" id="installBtn" class="btn primary" data-i18n="installBtn" hidden>Install</button></div>
+        <small data-i18n="installSub"></small>
+        <small id="installApple" data-i18n="installApple" hidden></small>
+      </div>
+
       <div class="dlg-foot">
         <button type="button" id="resetBtn" class="btn ghost danger" data-i18n="resetProgress">Erase all stars</button>
         <button class="btn primary" value="close" data-i18n="done">Done</button>
@@ -284,5 +296,6 @@
   <script src="js/mode-theory.js"></script>
   <script src="js/main.js"></script>
   <script src="js/link.js"></script>
+  <script src="js/pwa.js"></script>
 </body>
 </html>

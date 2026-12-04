@@ -14,7 +14,7 @@
 
     midiConnect: ['Connect keyboard', 'Collega tastiera'],
     midiUnsupported: ['No MIDI here', 'MIDI non disponibile'],
-    midiUnsupportedLong: ["This browser can't talk to MIDI keyboards. Try Chrome or Edge on a computer. You can still play with the mouse and the computer keys.", 'Questo browser non comunica con le tastiere MIDI. Prova Chrome o Edge su un computer. Puoi comunque suonare con il mouse e la tastiera del computer.'],
+    midiUnsupportedLong: ["This browser can't talk to MIDI keyboards (iPads and iPhones can't). Plug the keyboard into a computer or Android device with Chrome and link this screen to it with the screens button at the top. You can also play with touch or the computer keys.", "Questo browser non comunica con le tastiere MIDI (iPad e iPhone non possono). Collega la tastiera a un computer o a un Android con Chrome e collega questo schermo con il pulsante degli schermi in alto. Puoi anche suonare toccando i tasti o con la tastiera del computer."],
     midiInsecure: ['MIDI needs this page to be opened over https:// (or from localhost).', 'Il MIDI richiede che la pagina sia aperta via https:// (o da localhost).'],
     midiNoDevice: ['Plug in a keyboard', 'Collega una tastiera'],
     midiDenied: ['MIDI blocked', 'MIDI bloccato'],
@@ -44,6 +44,11 @@
     resetProgress: ['Erase all stars', 'Cancella tutte le stelle'],
     resetConfirm: ['Erase all stars and progress?', 'Cancellare tutte le stelle e i progressi?'],
     done: ['Done', 'Fatto'],
+    installTitle: ['Install as an app', "Installa come app"],
+    installBtn: ['Install', 'Installa'],
+    installSub: ['Gets its own icon, opens full screen and works without internet.', 'Ha la sua icona, si apre a tutto schermo e funziona anche senza internet.'],
+    installApple: ['On an iPad or iPhone: in Safari tap the Share button, then "Add to Home Screen".', 'Su iPad o iPhone: in Safari tocca il pulsante Condividi, poi "Aggiungi alla schermata Home".'],
+    installed: ['OpenPiano is installed', 'OpenPiano è installata'],
 
     linkTitle: ['Link another screen', 'Collega un altro schermo'],
     linkIntro: ['Show the same thing on two devices: for example the computer with the keyboard and a tablet on the piano. Keys and taps on either one count on both.', 'Mostra la stessa cosa su due dispositivi: per esempio il computer con la tastiera e un tablet sul leggio. Tasti e tocchi su uno valgono per tutti e due.'],
