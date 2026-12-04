@@ -70,6 +70,7 @@
     linkIncoming: ['Another screen is connecting…', 'Un altro schermo si sta collegando…'],
     linkNoDirectHost: ["Another screen tried to connect but couldn't reach this one on this network. Waiting…", 'Un altro schermo ha provato a collegarsi ma non riesce a raggiungere questo su questa rete. Aspetto…'],
     linkCodeBusy: ['The code {code} is still in use. Trying again (or tap New code)…', 'Il codice {code} è ancora in uso. Riprovo (oppure tocca Nuovo codice)…'],
+    linkRelayTrying: ["Can't connect directly on this network: trying through the internet…", 'Non riesco a collegarmi direttamente su questa rete: provo tramite internet…'],
     linkLinked: ['Linked! Both screens show the same thing.', 'Collegati! I due schermi mostrano la stessa cosa.'],
     linkLinked1: ['Linked with 1 other screen.', 'Collegato a un altro schermo.'],
     linkLinkedN: ['Linked with {n} other screens.', 'Collegato ad altri {n} schermi.'],
@@ -79,7 +80,7 @@
     linkStop: ['Stop linking', 'Scollega'],
     linkLost: ['A linked screen went away', 'Uno schermo collegato si è scollegato'],
     linkSynced: ['Linked: both screens start from here', 'Collegati: i due schermi partono da qui'],
-    linkPrivacy: ['The two devices find each other through the free PeerJS service, then talk directly. They stay linked until you stop it, even after closing the page.', 'I due dispositivi si trovano tramite il servizio gratuito PeerJS, poi si parlano direttamente. Restano collegati finché non scolleghi, anche dopo aver chiuso la pagina.'],
+    linkPrivacy: ['The two devices find each other through the free PeerJS service and talk directly. If the network blocks that, the messages go encrypted through free public relays (MQTT brokers). They stay linked until you stop it, even after closing the page.', "I due dispositivi si trovano tramite il servizio gratuito PeerJS e si parlano direttamente. Se la rete lo impedisce, i messaggi passano cifrati da relay pubblici gratuiti (broker MQTT). Restano collegati finché non scolleghi, anche dopo aver chiuso la pagina."],
     about: ['OpenPiano is free and open source.', 'OpenPiano è libero e open source.'],
     loadingPiano: ['Loading the piano sound…', 'Carico il suono del pianoforte…'],
 

@@ -1,7 +1,8 @@
 /* Link devices: a second screen (a tablet on the piano, a phone, a computer) shows the
  * same thing as this one. One device shares and gets a 4-letter code; the other joins
- * with it. The devices find each other through the free PeerJS server, then talk
- * directly (WebRTC). Keys played on either device, taps on buttons, sliders and
+ * with it. The devices find each other through the free PeerJS server and talk
+ * directly (WebRTC); when the network doesn't allow that, through an encrypted relay
+ * on public MQTT brokers (js/relay.js). Keys played on either device, taps on buttons, sliders and
  * switches are mirrored, and both draw the same random numbers, so the games ask the
  * same questions. PeerJS (js/vendor) is loaded only when linking is used. */
 (function () {
@@ -17,14 +18,19 @@
   const OWN = ['lang', 'noteNames', 'labels', 'instrument', 'midiSound', 'volume', 'size', 'midiOut', 'midiGranted', 'theme'];
   // Not mirrored: device settings, the computer's own MIDI files, downloads.
   const SKIP = '[data-nolink], dialog, #splash, #keyboard, #midiGrid';
-  const PING = 2000, TIMEOUT = 9000, RETRY = 4000, CONNECT = 15000;
+  const PING = 2000, TIMEOUT = 9000, RETRY = 4000, CONNECT = 7000; // ms
 
-  const L = { role: null, code: '', peer: null, conns: [], state: 'off', note: '', detail: '', busy: 0 };
+  const L = { role: null, code: '', peer: null, room: null, conns: [], state: 'off', note: '', detail: '', busy: 0, knocking: null, me: '' };
   let applying = 0; // > 0 while doing what the other device did (so it is not sent back)
   let retryTimer = 0, pingTimer = 0;
   const S = OP.settings;
+  // This device's name on the relay; kept, so after a reload the sharing device knows it is the same screen.
+  if (!/^[0-9a-f]{12}$/.test(S.linkMe || '')) OP.store.set('linkMe', OP.relay.randHex(6));
+  L.me = S.linkMe;
 
   /* ---------- connection ---------- */
+  // Two routes: direct (WebRTC, found through the PeerJS server) and, when that can't get
+  // through, the encrypted relay (js/relay.js). The sharing device listens on both.
   let libLoading = null;
   function loadLib() {
     if (window.Peer) return Promise.resolve();
@@ -40,48 +46,126 @@
   const newCode = () => Array.from({ length: 4 }, () => LETTERS[(crypto.getRandomValues(new Uint8Array(1))[0]) % LETTERS.length]).join('');
   const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 
-  /** Close the connection but remember the role (used before retrying). */
+  function dropPeer() {
+    if (L.peer) { const p = L.peer; L.peer = null; try { p.destroy(); } catch (e) { /* ignore */ } }
+  }
+  /** Close every connection (the relay room stays open while the code is the same). */
   function teardown() {
     clearTimeout(retryTimer);
+    clearTimeout(knockTimer);
+    L.knocking = null;
     L.conns.slice().forEach((c) => { try { c.close(); } catch (e) { /* already closed */ } });
     L.conns = [];
-    if (L.peer) { const p = L.peer; L.peer = null; try { p.destroy(); } catch (e) { /* ignore */ } }
+    dropPeer();
+  }
+  function closeRoom() {
+    if (L.room) { L.room.close(); L.room = null; }
+    roomFor = '';
+    roomOpening = null;
   }
 
   function retry(fn, note) {
     clearTimeout(retryTimer);
-    setState('wait', note);
+    if (!L.conns.length) setState('wait', note);
     retryTimer = setTimeout(() => { if (L.role) fn(); }, RETRY);
   }
 
-  async function share() {
+  /* The relay room for the current code. */
+  let roomFor = '', roomOpening = null, knockTimer = 0;
+  function openRoom(code) {
+    if (roomFor === code && roomOpening) return roomOpening;
+    closeRoom();
+    roomFor = code;
+    const p = OP.relay.room(code, onRelay, () => render()).then((r) => {
+      if (roomFor !== code) { r.close(); return null; }
+      L.room = r;
+      return r;
+    }).catch((e) => { console.warn('relay', e); return null; });
+    roomOpening = p;
+    return p;
+  }
+
+  /** A connection over the relay, looking like a PeerJS DataConnection. */
+  function relayConn(dev, broker) {
+    const handlers = { data: [], close: [], error: [] };
+    const c = {
+      relay: true, dev, broker, open: true,
+      on(ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
+      send(d) { if (c.open && L.room) L.room.send({ f: L.me, to: dev, d }, broker); },
+      close() {
+        if (!c.open) return;
+        c.open = false;
+        if (L.room) L.room.send({ f: L.me, to: dev, k: 'bye' }, broker);
+        setTimeout(() => handlers.close.forEach((fn) => fn()), 0);
+      },
+      _in(d) { handlers.data.forEach((fn) => fn(d)); },
+      _gone() { if (c.open) { c.open = false; handlers.close.forEach((fn) => fn()); } },
+    };
+    return c;
+  }
+  const knocks = new Map(); // device -> last knock answered (the same knock arrives on every broker)
+
+  function onRelay(m, broker) {
+    if (!m || m.f === L.me || (m.to && m.to !== L.me)) return;
+    if (!L.room) return;
+    if (m.k === 'knock' && L.role === 'host') {
+      if (knocks.get(m.f) === m.n) return;
+      knocks.set(m.f, m.n);
+      L.conns.filter((c) => c.relay && c.dev === m.f).forEach((c) => c._gone()); // it started over
+      const c = relayConn(m.f, broker);
+      L.room.send({ f: L.me, to: m.f, k: 'welcome', n: m.n }, broker);
+      addConn(c);
+    } else if (m.k === 'welcome' && L.role === 'guest' && m.n && m.n === L.knocking) {
+      L.knocking = null;
+      clearTimeout(knockTimer);
+      addConn(relayConn(m.f, broker));
+    } else {
+      const c = L.conns.find((x) => x.relay && x.dev === m.f);
+      if (!c) return;
+      if (m.k === 'bye') c._gone();
+      else if ('d' in m) c._in(m.d);
+    }
+  }
+
+  /* Sharing: listen on both routes. */
+  function share() {
     teardown();
     L.role = 'host';
     L.code = cleanCode(S.linkCode).length === 4 ? cleanCode(S.linkCode) : newCode();
+    L.busy = 0;
     OP.store.set('linkCode', L.code);
     OP.store.set('linkRole', 'host');
     setState('wait', 'linkWaiting');
-    try { await loadLib(); } catch (e) { return retry(share, 'linkOffline'); }
+    openRoom(L.code);
+    shareDirect();
+  }
+  async function shareDirect() {
+    dropPeer();
+    try { await loadLib(); } catch (e) { return retry(shareDirect, 'linkWaiting'); }
     if (L.role !== 'host' || L.peer) return;
     const peer = new window.Peer(PREFIX + L.code, { debug: 0 });
     L.peer = peer;
-    peer.on('open', () => { if (L.peer === peer) { L.busy = 0; detail('pairing ok'); setState(L.conns.length ? 'on' : 'wait', 'linkWaiting'); } });
+    peer.on('open', () => { if (L.peer === peer) { L.busy = 0; detail('pairing ok'); if (!L.conns.length) setState('wait', 'linkWaiting'); } });
     peer.on('connection', (c) => {
       c.on('open', () => { if (L.peer === peer) addConn(c); });
       if (!L.conns.length) setState('wait', 'linkIncoming');
-      watch(c, 'linkIncoming', () => { if (L.peer === peer && !L.conns.length) setState('wait', 'linkNoDirectHost'); });
+      // If it can't get through, the other screen comes back over the relay by itself.
+      watch(c, 'linkIncoming', () => {});
     });
     peer.on('disconnected', () => { setTimeout(() => { if (L.peer === peer && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', (e) => {
-      if (L.peer !== peer) return;
-      // The code is still held: usually this same device a moment ago (a reload, the app
-      // switched away), which the server lets go within a minute. Keep the code and retry.
-      if (e.type === 'unavailable-id') { teardown(); L.busy++; detail('code busy'); retry(share, L.busy > 3 ? 'linkCodeBusy' : 'linkWaiting'); }
-      else if (e.type !== 'peer-unavailable') { teardown(); retry(share, 'linkOffline'); }
+      if (L.peer !== peer || e.type === 'peer-unavailable') return;
+      dropPeer();
+      // 'unavailable-id': the code is still held, usually by this same device a moment
+      // ago (a reload, the app switched away); the server lets go within a minute.
+      if (e.type === 'unavailable-id') L.busy++;
+      detail(e.type === 'unavailable-id' ? 'code busy' : 'pairing: ' + e.type);
+      retry(shareDirect, L.busy > 3 ? 'linkCodeBusy' : 'linkWaiting');
     });
   }
 
-  async function join(code) {
+  /* Joining: try the direct route, then the relay. */
+  function join(code) {
     code = cleanCode(code);
     if (code.length !== 4) return;
     teardown();
@@ -90,8 +174,15 @@
     OP.store.set('linkRole', 'guest');
     OP.store.set('linkJoin', code);
     setState('wait', 'linkLooking');
-    try { await loadLib(); } catch (e) { return retry(() => join(code), 'linkOffline'); }
-    if (L.role !== 'guest' || L.peer) return;
+    openRoom(code);
+    // Last time only the relay got through (this network blocks the direct route): start there.
+    if (S.linkViaRelay) joinRelay(code); else joinDirect(code);
+  }
+  async function joinDirect(code) {
+    if (L.role !== 'guest' || L.code !== code || L.conns.length) return;
+    dropPeer();
+    try { await loadLib(); } catch (e) { return joinRelay(code); }
+    if (L.role !== 'guest' || L.code !== code || L.peer) return;
     const peer = new window.Peer({ debug: 0 });
     L.peer = peer;
     peer.on('open', () => {
@@ -99,17 +190,38 @@
       detail('pairing ok');
       const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       c.on('open', () => { if (L.peer === peer) addConn(c); });
-      watch(c, 'linkConnecting', () => { if (L.peer === peer) { teardown(); retry(() => join(code), 'linkNoDirect'); } });
+      watch(c, 'linkConnecting', () => { if (L.peer === peer) joinRelay(code); });
     });
     peer.on('error', (e) => {
       if (L.peer !== peer) return;
-      teardown();
-      retry(() => join(code), e.type === 'peer-unavailable' ? 'linkNotFound' : 'linkOffline');
+      detail('pairing: ' + e.type);
+      joinRelay(code, e.type === 'peer-unavailable');
     });
   }
+  async function joinRelay(code, notShared) {
+    dropPeer();
+    if (L.role !== 'guest' || L.code !== code || L.conns.length) return;
+    setState('wait', 'linkRelayTrying');
+    const room = await openRoom(code);
+    if (L.role !== 'guest' || L.code !== code || L.conns.length) return;
+    if (!room || !(await room.whenReady(6000))) {
+      detail(L.detail + ' · relay: unreachable');
+      return retry(() => joinDirect(code), 'linkOffline');
+    }
+    const n = OP.relay.randHex(6);
+    L.knocking = n;
+    room.send({ f: L.me, k: 'knock', n });
+    clearTimeout(knockTimer);
+    knockTimer = setTimeout(() => {
+      if (L.knocking !== n) return;
+      L.knocking = null;
+      detail(L.detail.replace(/ · relay:.*/, '') + ' · relay: no answer');
+      retry(() => joinDirect(code), notShared ? 'linkNotFound' : 'linkNoDirect');
+    }, 7000);
+  }
 
-  /** Follow a connection that is being set up; give up after CONNECT ms or when the
-   * direct route fails (then onFail). Shows which step it is on. */
+  /** Follow a direct connection being set up; give up after CONNECT ms or when the
+   * route fails (then onFail). Shows which step it is on. */
   function watch(c, noteBusy, onFail) {
     const t0 = Date.now();
     const iv = setInterval(() => {
@@ -117,7 +229,7 @@
       const pc = c.peerConnection;
       const ice = pc ? pc.iceConnectionState : 'new';
       detail('pairing ok · direct: ' + ice);
-      if (ice === 'checking') setState('wait', noteBusy);
+      if (ice === 'checking' && !L.conns.length) setState('wait', noteBusy);
       if (ice === 'failed' || ice === 'closed' || Date.now() - t0 > CONNECT) {
         clearInterval(iv);
         detail('pairing ok · direct: ' + (ice === 'checking' || ice === 'new' ? 'timed out' : ice));
@@ -130,6 +242,7 @@
 
   function stop() {
     teardown();
+    closeRoom();
     L.role = null;
     OP.store.set('linkRole', '');
     setState('off');
@@ -137,13 +250,21 @@
 
   function addConn(c) {
     c._seen = Date.now();
+    if (L.role === 'guest') { // one route to the sharing device is enough
+      L.conns.slice().forEach((x) => { L.conns.splice(L.conns.indexOf(x), 1); try { x.close(); } catch (e) { /* ignore */ } });
+      clearTimeout(retryTimer);
+      clearTimeout(knockTimer);
+      L.knocking = null;
+    }
     L.conns.push(c);
     c.on('data', (d) => receive(d, c));
     c.on('close', () => dropConn(c));
     c.on('error', () => dropConn(c));
     setState('on');
-    detail('');
-    if (L.role === 'guest') c.send({ t: 'hi', progress: OP.store.progress() });
+    if (L.role === 'guest') {
+      OP.store.set('linkViaRelay', !!c.relay);
+      c.send({ t: 'hi', progress: OP.store.progress() });
+    }
   }
 
   function dropConn(c) {
@@ -153,7 +274,7 @@
     try { c.close(); } catch (e) { /* ignore */ }
     OP.app.toast(t('linkLost'));
     if (L.conns.length) return setState('on');
-    if (L.role === 'guest') { teardown(); retry(() => join(L.code), 'linkLooking'); } else setState('wait', 'linkWaiting');
+    if (L.role === 'guest') { dropPeer(); retry(() => joinDirect(L.code), 'linkLooking'); } else setState('wait', 'linkWaiting');
   }
 
   // Keep-alive: notice a device that went away (closed tab, Wi-Fi gone) within seconds.
@@ -323,7 +444,10 @@
     const n = L.conns.length;
     $('#linkStatus').textContent = L.state === 'on' ? (host ? t(n === 1 ? 'linkLinked1' : 'linkLinkedN', { n }) : t('linkLinked')) : t(L.note || 'linkWaiting', { code: L.code });
     $('#linkStatus').dataset.state = L.state;
-    $('#linkDetail').textContent = L.state === 'on' ? '' : L.detail;
+    const viaRelay = L.conns.filter((c) => c.relay);
+    $('#linkDetail').textContent = L.state === 'on'
+      ? (viaRelay.length ? 'relay: ' + viaRelay.map((c) => c.broker.host).join(', ') : 'direct')
+      : L.detail;
     $('#linkSound').checked = soundOn();
     if (dlg.open) dlg.querySelector('#linkCodeShow').setAttribute('aria-label', L.code.split('').join(' '));
   }

@@ -2,7 +2,7 @@
  * every file so OpenPiano opens without internet. It always asks the network first, so
  * a new version shows up straight away; the saved copy is used when the network is
  * missing or too slow. Linking two screens still needs the internet to find each other. */
-const CACHE = 'openpiano-1';
+const CACHE = 'openpiano-2';
 const ASSETS = [
   './', 'manifest.webmanifest', 'icon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
@@ -10,7 +10,7 @@ const ASSETS = [
   'js/core.js', 'js/notes.js', 'js/settings.js', 'js/i18n.js', 'js/audio.js', 'js/midi.js',
   'js/keyboard.js', 'js/staff.js', 'js/score.js', 'js/hanon.js', 'js/czerny.js', 'js/songs.js',
   'js/midifile.js', 'js/mode-free.js', 'js/mode-songs.js', 'js/mode-quiz.js', 'js/theory.js',
-  'js/mode-theory.js', 'js/main.js', 'js/link.js', 'js/pwa.js',
+  'js/mode-theory.js', 'js/main.js', 'js/relay.js', 'js/link.js', 'js/pwa.js',
   'js/vendor/peerjs.min.js', 'sounds/piano.js',
 ];
 const SLOW = 4000; // ms to wait for the network before using the saved copy
