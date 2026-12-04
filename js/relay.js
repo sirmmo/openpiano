@@ -6,8 +6,14 @@
 (function () {
   'use strict';
   const OP = window.OP;
-  // Several brokers at once: the devices meet on whichever both can reach.
-  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  // Several brokers at once: the devices meet on whichever both can reach. shiftr.io
+  // uses the normal HTTPS port (443), which gets through networks that block the others.
+  const BROKERS = [
+    { url: 'wss://public.cloud.shiftr.io/mqtt', user: 'public', pass: 'public' },
+    { url: 'wss://broker.emqx.io:8084/mqtt' },
+    { url: 'wss://broker.hivemq.com:8884/mqtt' },
+    { url: 'wss://test.mosquitto.org:8081/mqtt' },
+  ];
   const enc = new TextEncoder(), dec = new TextDecoder();
 
   /* ---------- MQTT packets ---------- */
@@ -28,7 +34,16 @@
   const randHex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (x) => x.toString(16).padStart(2, '0')).join('');
 
   /** One broker connection subscribed to topic; reconnects by itself until closed. */
-  function broker(url, topic, onPayload, onChange) {
+  function connectPacket(cfg) {
+    const flags = 2 | (cfg.user ? 0x80 : 0) | (cfg.pass ? 0x40 : 0); // clean session, login
+    const parts = [mstr('MQTT'), new Uint8Array([4, flags, 0, 60]), mstr('openpiano-' + randHex(6))];
+    if (cfg.user) parts.push(mstr(cfg.user));
+    if (cfg.pass) parts.push(mstr(cfg.pass));
+    return packet(0x10, parts);
+  }
+
+  function broker(cfg, topic, onPayload, onChange) {
+    const url = cfg.url;
     const b = { url, host: new URL(url).hostname, ready: false, closed: false };
     let ws = null, buf = new Uint8Array(0), ping = 0, again = 0;
     function connect() {
@@ -37,7 +52,7 @@
       const me = ws;
       ws.binaryType = 'arraybuffer';
       buf = new Uint8Array(0);
-      ws.onopen = () => me.send(packet(0x10, [mstr('MQTT'), new Uint8Array([4, 2, 0, 60]), mstr('openpiano-' + randHex(6))]));
+      ws.onopen = () => me.send(connectPacket(cfg));
       ws.onmessage = (e) => { if (ws === me) { buf = concat(buf, new Uint8Array(e.data)); parse(); } };
       ws.onclose = ws.onerror = () => {
         if (ws !== me) return;
@@ -108,7 +123,7 @@
         } catch (e) { /* not ours, or damaged */ }
       });
     };
-    const brokers = BROKERS.map((u) => broker(u, topic, open, () => onChange && onChange()));
+    const brokers = BROKERS.map((cfg) => broker(cfg, topic, open, () => onChange && onChange()));
     const R = {
       brokers,
       ready: () => brokers.some((b) => b.ready),
@@ -134,5 +149,20 @@
     return R;
   }
 
-  OP.relay = { room, randHex };
+  /** Can this network reach each broker? Resolves [{ host, ok, ms }]. */
+  function probe(ms) {
+    return Promise.all(BROKERS.map((cfg) => new Promise((ok) => {
+      const host = new URL(cfg.url).hostname, t0 = performance.now();
+      let ws, done = false;
+      const end = (good) => { if (done) return; done = true; try { ws && ws.close(); } catch (e) { /* ignore */ } ok({ host, ok: good, ms: Math.round(performance.now() - t0) }); };
+      try { ws = new WebSocket(cfg.url, 'mqtt'); } catch (e) { return end(false); }
+      ws.binaryType = 'arraybuffer';
+      ws.onopen = () => ws.send(connectPacket(cfg));
+      ws.onmessage = (e) => { const d = new Uint8Array(e.data); end(d[0] === 0x20 && d[3] === 0); };
+      ws.onerror = ws.onclose = () => end(false);
+      setTimeout(() => end(false), ms || 6000);
+    })));
+  }
+
+  OP.relay = { room, randHex, probe };
 })();

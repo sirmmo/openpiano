@@ -452,6 +452,35 @@
     if (dlg.open) dlg.querySelector('#linkCodeShow').setAttribute('aria-label', L.code.split('').join(' '));
   }
 
+  /* ---------- connection check: what can this network reach? ---------- */
+  async function check() {
+    const out = $('#linkCheckOut'), btn = $('#linkCheckBtn');
+    btn.disabled = true;
+    out.innerHTML = '<li>' + t('linkChecking') + '</li>';
+    const line = (ok, label, extra) => '<li class="' + (ok ? 'ok' : 'bad') + '"><span aria-hidden="true">' + (ok ? '✓' : '✗') + '</span> ' + label + (extra ? ' <small>' + extra + '</small>' : '') + '</li>';
+    const pairing = (async () => {
+      const t0 = performance.now();
+      try {
+        const ctl = new AbortController();
+        setTimeout(() => ctl.abort(), 6000);
+        const r = await fetch('https://0.peerjs.com/peerjs/id?ts=' + Date.now(), { signal: ctl.signal, cache: 'no-store' });
+        return line(r.ok, t('linkCheckPair'), r.ok ? Math.round(performance.now() - t0) + ' ms' : 'HTTP ' + r.status);
+      } catch (e) { return line(false, t('linkCheckPair'), e.name === 'AbortError' ? 'timeout' : 'blocked'); }
+    })();
+    const stun = new Promise((ok) => {
+      let pc, found = '';
+      try { pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); } catch (e) { return ok(line(false, t('linkCheckStun'), 'no WebRTC')); }
+      pc.createDataChannel('x');
+      pc.onicecandidate = (e) => { if (e.candidate && / typ srflx /.test(e.candidate.candidate)) found = 'srflx'; };
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => {});
+      setTimeout(() => { try { pc.close(); } catch (e) { /* ignore */ } ok(line(!!found, t('linkCheckStun'), found ? '' : 'blocked')); }, 4000);
+    });
+    const relays = OP.relay.probe(6000).then((rs) => rs.map((r) => line(r.ok, t('linkCheckRelay', { host: r.host }), r.ok ? r.ms + ' ms' : 'blocked')).join(''));
+    const res = await Promise.all([pairing, stun, relays]);
+    out.innerHTML = res.join('');
+    btn.disabled = false;
+  }
+
   function wire() {
     const dlg = $('#linkDlg');
     $('#linkBtn').addEventListener('click', () => { render(); dlg.showModal(); });
@@ -460,6 +489,7 @@
     input.addEventListener('input', () => { input.value = cleanCode(input.value); });
     $('#linkJoinForm').addEventListener('submit', (e) => { e.preventDefault(); if (cleanCode(input.value).length === 4) join(input.value); else input.focus(); });
     $('#linkStopBtn').addEventListener('click', stop);
+    $('#linkCheckBtn').addEventListener('click', check);
     $('#linkSound').addEventListener('change', (e) => { OP.store.set(soundKey(), e.target.checked); applySound(); });
     $('#linkNewCode').addEventListener('click', () => { OP.store.set('linkCode', newCode()); share(); });
     OP.on('texts', render);

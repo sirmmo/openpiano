@@ -2,7 +2,7 @@
  * every file so OpenPiano opens without internet. It always asks the network first, so
  * a new version shows up straight away; the saved copy is used when the network is
  * missing or too slow. Linking two screens still needs the internet to find each other. */
-const CACHE = 'openpiano-2';
+const CACHE = 'openpiano-3';
 const ASSETS = [
   './', 'manifest.webmanifest', 'icon.svg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
