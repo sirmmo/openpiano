@@ -17,9 +17,9 @@
   const OWN = ['lang', 'noteNames', 'labels', 'instrument', 'midiSound', 'volume', 'size', 'midiOut', 'midiGranted', 'theme'];
   // Not mirrored: device settings, the computer's own MIDI files, downloads.
   const SKIP = '[data-nolink], dialog, #splash, #keyboard, #midiGrid';
-  const PING = 2000, TIMEOUT = 9000, RETRY = 4000;
+  const PING = 2000, TIMEOUT = 9000, RETRY = 4000, CONNECT = 15000;
 
-  const L = { role: null, code: '', peer: null, conns: [], state: 'off', note: '' };
+  const L = { role: null, code: '', peer: null, conns: [], state: 'off', note: '', detail: '', busy: 0 };
   let applying = 0; // > 0 while doing what the other device did (so it is not sent back)
   let retryTimer = 0, pingTimer = 0;
   const S = OP.settings;
@@ -65,12 +65,18 @@
     if (L.role !== 'host' || L.peer) return;
     const peer = new window.Peer(PREFIX + L.code, { debug: 0 });
     L.peer = peer;
-    peer.on('open', () => { if (L.peer === peer) setState(L.conns.length ? 'on' : 'wait', 'linkWaiting'); });
-    peer.on('connection', (c) => c.on('open', () => { if (L.peer === peer) addConn(c); }));
+    peer.on('open', () => { if (L.peer === peer) { L.busy = 0; detail('pairing ok'); setState(L.conns.length ? 'on' : 'wait', 'linkWaiting'); } });
+    peer.on('connection', (c) => {
+      c.on('open', () => { if (L.peer === peer) addConn(c); });
+      if (!L.conns.length) setState('wait', 'linkIncoming');
+      watch(c, 'linkIncoming', () => { if (L.peer === peer && !L.conns.length) setState('wait', 'linkNoDirectHost'); });
+    });
     peer.on('disconnected', () => { setTimeout(() => { if (L.peer === peer && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', (e) => {
       if (L.peer !== peer) return;
-      if (e.type === 'unavailable-id') { OP.store.set('linkCode', newCode()); share(); } // someone else has the code
+      // The code is still held: usually this same device a moment ago (a reload, the app
+      // switched away), which the server lets go within a minute. Keep the code and retry.
+      if (e.type === 'unavailable-id') { teardown(); L.busy++; detail('code busy'); retry(share, L.busy > 3 ? 'linkCodeBusy' : 'linkWaiting'); }
       else if (e.type !== 'peer-unavailable') { teardown(); retry(share, 'linkOffline'); }
     });
   }
@@ -90,8 +96,10 @@
     L.peer = peer;
     peer.on('open', () => {
       if (L.peer !== peer) return;
+      detail('pairing ok');
       const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
       c.on('open', () => { if (L.peer === peer) addConn(c); });
+      watch(c, 'linkConnecting', () => { if (L.peer === peer) { teardown(); retry(() => join(code), 'linkNoDirect'); } });
     });
     peer.on('error', (e) => {
       if (L.peer !== peer) return;
@@ -99,6 +107,26 @@
       retry(() => join(code), e.type === 'peer-unavailable' ? 'linkNotFound' : 'linkOffline');
     });
   }
+
+  /** Follow a connection that is being set up; give up after CONNECT ms or when the
+   * direct route fails (then onFail). Shows which step it is on. */
+  function watch(c, noteBusy, onFail) {
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (c.open || !L.peer) return clearInterval(iv);
+      const pc = c.peerConnection;
+      const ice = pc ? pc.iceConnectionState : 'new';
+      detail('pairing ok · direct: ' + ice);
+      if (ice === 'checking') setState('wait', noteBusy);
+      if (ice === 'failed' || ice === 'closed' || Date.now() - t0 > CONNECT) {
+        clearInterval(iv);
+        detail('pairing ok · direct: ' + (ice === 'checking' || ice === 'new' ? 'timed out' : ice));
+        try { c.close(); } catch (e) { /* ignore */ }
+        onFail();
+      }
+    }, 500);
+  }
+  function detail(s) { L.detail = s; render(); }
 
   function stop() {
     teardown();
@@ -114,6 +142,7 @@
     c.on('close', () => dropConn(c));
     c.on('error', () => dropConn(c));
     setState('on');
+    detail('');
     if (L.role === 'guest') c.send({ t: 'hi', progress: OP.store.progress() });
   }
 
@@ -294,6 +323,7 @@
     const n = L.conns.length;
     $('#linkStatus').textContent = L.state === 'on' ? (host ? t(n === 1 ? 'linkLinked1' : 'linkLinkedN', { n }) : t('linkLinked')) : t(L.note || 'linkWaiting', { code: L.code });
     $('#linkStatus').dataset.state = L.state;
+    $('#linkDetail').textContent = L.state === 'on' ? '' : L.detail;
     $('#linkSound').checked = soundOn();
     if (dlg.open) dlg.querySelector('#linkCodeShow').setAttribute('aria-label', L.code.split('').join(' '));
   }

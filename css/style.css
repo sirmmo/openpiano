@@ -448,6 +448,8 @@ select { font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px
 .link-url code { font-size: .85rem; word-break: break-all; user-select: all; background: var(--soft); padding: 1px 6px; border-radius: 6px; }
 .link-status { margin: 0; font-weight: 800; }
 .link-status[data-state="on"] { color: var(--good); }
+.link-detail { margin: -6px 0 0; font-size: .78rem; color: var(--ink-2); font-family: ui-monospace, monospace; }
+.link-detail:empty { display: none; }
 .link-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .link-foot { justify-content: flex-end; margin: 0; }
 
